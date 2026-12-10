@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini Mundo</title>
+<meta name="claude:search" content="Tienda online de juguetes para niños de todas las edades, con filtros por edad y categoría, buscador y carrito. El pedido se envía por WhatsApp con los datos de despacho. Estilo alegre con celeste, amarillo, coral y menta, y un planeta ilustrado en la portada.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* ========= CONFIGURACIÓN (edita aquí) =========
+   WHATSAPP: tu número con código de país, sin + ni espacios. Ej: 56912345678
+   SHEET_CSV: link de tu Google Sheet publicado como CSV (Archivo > Compartir > Publicar en la web > CSV).
+   Columnas del Sheet: id, nombre, precio, edad, categoria, imagen, descripcion, activo
+   edad: 0-2 | 3-5 | 6-8 | 9-12 | 12+   ·  activo: SI / NO
+*/
+:root{
+  --celeste:#3FA9F5; --sol:#FFC93C; --coral:#FF6B5B; --menta:#2EC4A0;
+  --tinta:#1F2A44; --suave:#5A6478; --fondo:#FFF9EE; --blanco:#fff; --linea:#EDE4D3;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'Nunito',system-ui,sans-serif;background:var(--fondo);color:var(--tinta);font-size:17px;line-height:1.55}
+h1,h2,h3,.marca{font-family:'Baloo 2',system-ui,sans-serif;line-height:1.05}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+:focus-visible{outline:3px solid var(--celeste);outline-offset:3px;border-radius:8px}
+img{max-width:100%;display:block}
+
+/* Barra */
+.barra{position:sticky;top:0;z-index:20;background:rgba(255,249,238,.92);backdrop-filter:blur(8px);border-bottom:2px solid var(--linea)}
+.barra-in{max-width:1180px;margin:auto;display:flex;align-items:center;justify-content:space-between;padding:12px 20px;gap:16px}
+.marca{font-size:28px;font-weight:800;display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--tinta)}
+.btn-carro{display:flex;align-items:center;gap:8px;background:var(--tinta);color:#fff;padding:10px 18px;border-radius:999px;font-weight:700}
+.btn-carro .n{background:var(--sol);color:var(--tinta);border-radius:999px;min-width:24px;height:24px;display:grid;place-items:center;font-size:14px}
+
+/* Hero */
+.hero{max-width:1180px;margin:auto;padding:56px 20px 40px;display:grid;grid-template-columns:1.1fr .9fr;gap:32px;align-items:center}
+.hero h1{font-size:clamp(56px,9vw,120px);font-weight:800;letter-spacing:-1px}
+.hero h1 span{display:block}
+.hero h1 .l1{color:var(--celeste)} .hero h1 .l2{color:var(--coral)}
+.hero p{font-size:20px;color:var(--suave);max-width:30ch;margin-top:18px}
+.hero .cta{display:inline-block;margin-top:26px;background:var(--sol);color:var(--tinta);font-weight:800;font-size:18px;padding:14px 28px;border-radius:999px;text-decoration:none;box-shadow:0 4px 0 #D9A21F}
+.hero .cta.verano{background:var(--celeste);color:#fff;box-shadow:0 4px 0 #2B86C7;margin-left:8px}
+.hero .cta:active{transform:translateY(3px);box-shadow:0 1px 0 #D9A21F}
+.planeta{position:relative;aspect-ratio:1;max-width:440px;width:100%;justify-self:center}
+.planeta svg{width:100%;height:100%}
+@media (prefers-reduced-motion:no-preference){
+  .orbita{transform-origin:220px 220px;animation:gira 28s linear infinite}
+  @keyframes gira{to{transform:rotate(360deg)}}
+}
+
+/* Filtros */
+.tienda{max-width:1180px;margin:auto;padding:24px 20px 80px}
+.tienda h2{font-size:40px;font-weight:800;margin-bottom:6px}
+.sub{color:var(--suave);margin-bottom:22px}
+.filtros{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.chip{padding:9px 18px;border-radius:999px;background:#fff;border:2px solid var(--linea);font-weight:700;font-size:15px}
+.chip[aria-pressed="true"]{background:var(--tinta);border-color:var(--tinta);color:#fff}
+.edad[aria-pressed="true"]{background:var(--c);border-color:var(--c);color:var(--tinta)}
+.buscar{width:100%;max-width:380px;padding:12px 18px;border-radius:999px;border:2px solid var(--linea);font:inherit;background:#fff;margin:6px 0 26px}
+
+/* Grilla */
+.grilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:22px}
+.prod{background:#fff;border-radius:22px;overflow:hidden;display:flex;flex-direction:column;border:2px solid var(--linea)}
+.foto{aspect-ratio:1;display:grid;place-items:center;position:relative}
+.foto img{width:100%;height:100%;object-fit:cover}
+.foto svg{width:46%;height:46%}
+.tag-edad{position:absolute;top:12px;left:12px;background:#fff;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:800}
+.info{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+.info h3{font-size:20px;font-weight:700}
+.info p{font-size:14px;color:var(--suave);flex:1}
+.fila{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.precio{font-family:'Baloo 2',system-ui,sans-serif;font-size:24px;font-weight:800}
+.agregar{background:var(--menta);color:#fff;font-weight:800;padding:9px 16px;border-radius:999px;font-size:15px}
+.agregar.ok{background:var(--tinta)}
+.vacio{grid-column:1/-1;text-align:center;padding:50px;color:var(--suave)}
+
+/* Cómo funciona */
+.como{background:var(--tinta);color:#fff}
+.como-in{max-width:1180px;margin:auto;padding:56px 20px;display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.como h2{grid-column:1/-1;font-size:40px}
+.paso b{font-family:'Baloo 2',system-ui,sans-serif;font-size:44px;color:var(--sol);display:block;line-height:1}
+.paso h3{font-size:22px;margin:6px 0}
+.paso p{color:#C9D0DE}
+footer{text-align:center;padding:26px;color:var(--suave);font-size:14px}
+
+/* Carrito */
+.velo{position:fixed;inset:0;background:rgba(31,42,68,.45);opacity:0;pointer-events:none;transition:opacity .25s;z-index:40}
+.velo.on{opacity:1;pointer-events:auto}
+.carro{position:fixed;top:0;right:0;height:100%;width:min(420px,100%);background:var(--fondo);z-index:50;transform:translateX(100%);transition:transform .3s ease;display:flex;flex-direction:column}
+.carro.on{transform:none}
+.carro-top{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:2px solid var(--linea)}
+.carro-top h2{font-size:28px}
+.cerrar{font-size:28px;width:40px;height:40px;border-radius:50%}
+.items{flex:1;overflow:auto;padding:12px 20px}
+.item{display:grid;grid-template-columns:56px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--linea)}
+.mini{width:56px;height:56px;border-radius:12px;overflow:hidden;display:grid;place-items:center}
+.mini svg{width:60%} .mini img{width:100%;height:100%;object-fit:cover}
+.item h4{font-size:15px}
+.cant{display:flex;align-items:center;gap:6px;margin-top:4px}
+.cant button{width:28px;height:28px;border-radius:50%;background:#fff;border:2px solid var(--linea);font-weight:800}
+.form{padding:16px 20px 20px;border-top:2px solid var(--linea);display:grid;gap:10px}
+.form input,.form select{padding:11px 14px;border-radius:12px;border:2px solid var(--linea);font:inherit;background:#fff;width:100%}
+.total{display:flex;justify-content:space-between;font-family:'Baloo 2',system-ui,sans-serif;font-size:24px;font-weight:800}
+.pedir{display:block;text-align:center;text-decoration:none;background:#25D366;color:#fff;font-weight:800;font-size:18px;padding:14px;border-radius:999px}
+.pedir[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+.nota{font-size:13px;color:var(--suave);text-align:center}
+.error{color:#C2382B;font-size:14px;min-height:1em}
+
+@media (max-width:760px){
+  .hero{grid-template-columns:1fr;padding-top:32px;text-align:left}
+  .planeta{max-width:280px;order:-1}
+  .como-in{grid-template-columns:1fr}
+  .filtros{flex-wrap:nowrap;overflow-x:auto;margin-inline:-20px;padding:2px 20px 6px;scrollbar-width:none}
+  .chip{flex:none}
+}
+</style>
+</head>
+<body>
+
+<header class="barra">
+  <div class="barra-in">
+    <a href="#" class="marca" aria-label="Mini Mundo, inicio">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="12" fill="#3FA9F5"/><ellipse cx="17" cy="17" rx="16" ry="5" fill="none" stroke="#FFC93C" stroke-width="3" transform="rotate(-20 17 17)"/><circle cx="12" cy="13" r="3" fill="#2EC4A0"/></svg>
+      Mini Mundo
+    </a>
+    <button class="btn-carro" id="abrirCarro" aria-label="Abrir carrito">Carrito <span class="n" id="nCarro">0</span></button>
+  </div>
+</header>
+
+<section class="hero">
+  <div>
+    <h1><span class="l1">Mini</span><span class="l2">Mundo</span></h1>
+    <p>Juguetes para guaguas, niños y grandes. Eliges, nos escribes por WhatsApp y te llega a la casa.</p>
+    <a href="#tienda" class="cta">Ver juguetes</a> <a href="#tienda" class="cta verano" id="irVerano">Juguetes de verano</a>
+  </div>
+  <div class="planeta" aria-hidden="true">
+    <svg viewBox="0 0 440 440">
+      <circle cx="220" cy="220" r="130" fill="#3FA9F5"/>
+      <path d="M120 200 q40 -50 90 -20 t80 10 q20 30 -10 50 q-50 20 -90 0 t-70 -40z" fill="#2EC4A0"/>
+      <circle cx="270" cy="290" r="26" fill="#2EC4A0"/>
+      <circle cx="180" cy="160" r="14" fill="#fff" opacity=".5"/>
+      <g class="orbita">
+        <ellipse cx="220" cy="220" rx="200" ry="70" fill="none" stroke="#FFC93C" stroke-width="8" stroke-dasharray="2 18" stroke-linecap="round" transform="rotate(-18 220 220)"/>
+        <rect x="18" y="230" width="44" height="44" rx="8" fill="#FF6B5B"/>
+        <circle cx="400" cy="160" r="22" fill="#FFC93C"/>
+        <path d="M300 395 l18 -32 l18 32z" fill="#FF6B5B"/>
+        <rect x="120" y="30" width="34" height="34" rx="17" fill="#2EC4A0"/>
+      </g>
+    </svg>
+  </div>
+</section>
+
+<section class="tienda" id="tienda">
+  <h2>Juguetes</h2>
+  <p class="sub">Filtra por edad o por tipo de juguete.</p>
+  <div class="filtros" id="fEdad" role="group" aria-label="Filtrar por edad"></div>
+  <div class="filtros" id="fCat" role="group" aria-label="Filtrar por categoría"></div>
+  <input class="buscar" id="buscar" type="search" placeholder="Buscar un juguete" aria-label="Buscar un juguete">
+  <div class="grilla" id="grilla"></div>
+</section>
+
+<section class="como">
+  <div class="como-in">
+    <h2>Así compras</h2>
+    <div class="paso"><b>1</b><h3>Elige</h3><p>Agrega al carrito los juguetes que te gusten.</p></div>
+    <div class="paso"><b>2</b><h3>Pide por WhatsApp</h3><p>Completa tus datos y se abre WhatsApp con tu pedido listo para enviar.</p></div>
+    <div class="paso"><b>3</b><h3>Recíbelo</h3><p>Te confirmamos el pago y el envío, y lo recibes en tu casa.</p></div>
+  </div>
+</section>
+
+<footer>Mini Mundo · Santiago, Chile</footer>
+
+<div class="velo" id="velo"></div>
+<aside class="carro" id="carro" aria-label="Carrito" aria-hidden="true">
+  <div class="carro-top"><h2>Tu carrito</h2><button class="cerrar" id="cerrarCarro" aria-label="Cerrar carrito">×</button></div>
+  <div class="items" id="items"></div>
+  <div class="form">
+    <div class="total"><span>Total</span><span id="total">$0</span></div>
+    <input id="nombre" placeholder="Tu nombre" autocomplete="name">
+    <input id="comuna" placeholder="Comuna">
+    <input id="direccion" placeholder="Dirección" autocomplete="street-address">
+    <select id="pago" aria-label="Forma de pago"><option>Transferencia</option><option>Pago contra entrega</option></select>
+    <p class="error" id="error" role="alert"></p>
+    <a class="pedir" id="pedir" href="#" target="_blank" rel="noopener" aria-disabled="true">Pedir por WhatsApp</a>
+    <p class="nota">El envío se confirma por WhatsApp según tu comuna.</p>
+  </div>
+</aside>
+
+<script>
+const CONFIG = {
+  WHATSAPP: "56969159984",   // ← tu número
+  SHEET_CSV: ""              // ← link CSV de tu Google Sheet (opcional)
+};
+
+const EDADES = [
+  {id:"0-2", txt:"0 a 2 años", c:"#FFC93C"},
+  {id:"3-5", txt:"3 a 5 años", c:"#2EC4A0"},
+  {id:"6-8", txt:"6 a 8 años", c:"#3FA9F5"},
+  {id:"9-12",txt:"9 a 12 años",c:"#FF6B5B"},
+  {id:"12+", txt:"12+ años",   c:"#B7A6F5"}
+];
+
+// Productos de ejemplo: se reemplazan con tu Sheet (precios referenciales)
+let PRODUCTOS = [
+ {id:1,nombre:"Cubo sensorial de actividades",precio:14990,edad:"0-2",categoria:"Bebés",descripcion:"Seis caras con texturas, sonidos y engranajes."},
+ {id:2,nombre:"Mordedor de silicona frutas",precio:5990,edad:"0-2",categoria:"Bebés",descripcion:"Silicona libre de BPA, fácil de lavar."},
+ {id:3,nombre:"Peluche musical zanahoria",precio:12990,edad:"0-2",categoria:"Peluches",descripcion:"Baila y canta cuando lo aplaudes."},
+ {id:4,nombre:"Bloques magnéticos 64 piezas",precio:24990,edad:"3-5",categoria:"Construcción",descripcion:"Piezas grandes y coloridas para armar en 3D."},
+ {id:5,nombre:"Pizarra mágica LCD",precio:7990,edad:"3-5",categoria:"Arte",descripcion:"Dibuja y borra con un botón, sin tinta."},
+ {id:6,nombre:"Set de cocina con luces",precio:19990,edad:"3-5",categoria:"Juego de roles",descripcion:"Ollas, utensilios y sonido de hervor."},
+ {id:7,nombre:"Auto a control remoto todoterreno",precio:22990,edad:"6-8",categoria:"Vehículos",descripcion:"Batería recargable, ruedas de goma."},
+ {id:8,nombre:"Kit de slime y cristales",precio:11990,edad:"6-8",categoria:"Ciencia",descripcion:"Haz tus propios cristales y slime brillante."},
+ {id:9,nombre:"Juego de mesa memorice gigante",precio:9990,edad:"6-8",categoria:"Juegos de mesa",descripcion:"Para jugar en familia, 48 cartas."},
+ {id:10,nombre:"Robot programable",precio:34990,edad:"9-12",categoria:"Ciencia",descripcion:"Aprende a programar con tarjetas y app."},
+ {id:11,nombre:"Mini dron con cámara",precio:39990,edad:"12+",categoria:"Vehículos",descripcion:"Despegue con un botón y modo sin cabeza."},
+ {id:12,nombre:"Cubo Rubik velocidad",precio:6990,edad:"9-12",categoria:"Juegos de mesa",descripcion:"Giro suave, ideal para aprender."},
+ {id:13,nombre:"Set de pulseras y mostacillas",precio:8990,edad:"9-12",categoria:"Arte",descripcion:"Más de 500 piezas con organizador."},
+ {id:14,nombre:"Lámpara proyector de estrellas",precio:15990,edad:"12+",categoria:"Decoración",descripcion:"Proyecta galaxias en el techo."},
+ {id:15,nombre:"Piscina inflable familiar",precio:24990,edad:"3-5",categoria:"Verano",descripcion:"Tres anillos, cabe toda la familia en el patio."},
+ {id:16,nombre:"Flotador con asiento para guagua",precio:9990,edad:"0-2",categoria:"Verano",descripcion:"Con techito para el sol y asiento seguro."},
+ {id:17,nombre:"Pistola de agua de alta presión",precio:8990,edad:"6-8",categoria:"Verano",descripcion:"Gran estanque y alcance de varios metros."},
+ {id:18,nombre:"Aspersor dinosaurio",precio:12990,edad:"3-5",categoria:"Verano",descripcion:"Se conecta a la manguera y tira agua para todos lados."},
+ {id:19,nombre:"Máquina de burbujas automática",precio:10990,edad:"3-5",categoria:"Verano",descripcion:"Cientos de burbujas por minuto, a pilas."},
+ {id:20,nombre:"Kit de playa con balde y moldes",precio:7990,edad:"0-2",categoria:"Verano",descripcion:"Balde, pala, rastrillo y moldes de animales."},
+ {id:21,nombre:"Lentes de natación antiempañante",precio:5990,edad:"6-8",categoria:"Verano",descripcion:"Ajustables y con protección UV."},
+ {id:22,nombre:"Scooter plegable con luces",precio:29990,edad:"9-12",categoria:"Verano",descripcion:"Ruedas que se iluminan y altura regulable."}
+];
+
+const ICONOS = {
+ "Bebés":'<circle cx="50" cy="50" r="38" fill="#fff"/><circle cx="38" cy="45" r="5" fill="#1F2A44"/><circle cx="62" cy="45" r="5" fill="#1F2A44"/><path d="M38 64 q12 10 24 0" stroke="#1F2A44" stroke-width="5" fill="none" stroke-linecap="round"/>',
+ "Peluches":'<circle cx="28" cy="28" r="14" fill="#fff"/><circle cx="72" cy="28" r="14" fill="#fff"/><circle cx="50" cy="56" r="34" fill="#fff"/><circle cx="40" cy="52" r="4" fill="#1F2A44"/><circle cx="60" cy="52" r="4" fill="#1F2A44"/><ellipse cx="50" cy="66" rx="8" ry="6" fill="#1F2A44"/>',
+ "Construcción":'<rect x="12" y="52" width="36" height="36" rx="6" fill="#fff"/><rect x="52" y="52" width="36" height="36" rx="6" fill="#fff" opacity=".8"/><rect x="32" y="12" width="36" height="36" rx="6" fill="#fff"/>',
+ "Arte":'<path d="M20 80 L70 30 L80 40 L30 90z" fill="#fff"/><circle cx="76" cy="24" r="12" fill="#fff" opacity=".8"/>',
+ "Juego de roles":'<rect x="16" y="40" width="68" height="40" rx="10" fill="#fff"/><rect x="40" y="26" width="20" height="16" rx="4" fill="#fff" opacity=".8"/><rect x="84" y="52" width="12" height="6" rx="3" fill="#fff"/>',
+ "Vehículos":'<rect x="10" y="42" width="80" height="28" rx="12" fill="#fff"/><path d="M28 42 l10 -18 h26 l10 18z" fill="#fff" opacity=".8"/><circle cx="30" cy="74" r="10" fill="#1F2A44"/><circle cx="70" cy="74" r="10" fill="#1F2A44"/>',
+ "Ciencia":'<path d="M40 12 h20 v26 l24 44 a6 6 0 0 1 -5 8 h-58 a6 6 0 0 1 -5 -8 l24 -44z" fill="#fff"/><circle cx="46" cy="70" r="5" fill="#1F2A44"/><circle cx="58" cy="62" r="4" fill="#1F2A44"/>',
+ "Juegos de mesa":'<rect x="18" y="18" width="64" height="64" rx="14" fill="#fff"/><circle cx="36" cy="36" r="6" fill="#1F2A44"/><circle cx="64" cy="64" r="6" fill="#1F2A44"/><circle cx="50" cy="50" r="6" fill="#1F2A44"/>',
+ "Verano":'<circle cx="50" cy="50" r="18" fill="#fff"/><g stroke="#fff" stroke-width="7" stroke-linecap="round"><path d="M50 12v10M50 78v10M12 50h10M78 50h10M23 23l7 7M70 70l7 7M77 23l-7 7M30 70l-7 7"/></g>',
+ "Decoración":'<path d="M50 10 l11 25 l27 3 l-20 18 l6 27 l-24 -14 l-24 14 l6 -27 l-20 -18 l27 -3z" fill="#fff"/>'
+};
+const ICONO_DEF = '<circle cx="50" cy="50" r="36" fill="#fff"/>';
+
+const $ = s => document.querySelector(s);
+const clp = n => "$" + Math.round(n).toLocaleString("es-CL");
+const colorEdad = e => (EDADES.find(x=>x.id===e)||{c:"#EDE4D3"}).c;
+const txtEdad = e => (EDADES.find(x=>x.id===e)||{txt:e}).txt;
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+let fEdad = "todas", fCat = "Todas", q = "";
+let carrito = {};
+try { carrito = JSON.parse(localStorage.getItem("mm_carro")||"{}"); } catch(e){}
+const guardar = () => { try{localStorage.setItem("mm_carro",JSON.stringify(carrito))}catch(e){} };
+
+function foto(p, clase){
+  if (p.imagen) return `<img src="${esc(p.imagen)}" alt="${esc(p.nombre)}" loading="lazy">`;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${ICONOS[p.categoria]||ICONO_DEF}</svg>`;
+}
+
+function filtros(){
+  $("#fEdad").innerHTML = `<button class="chip" aria-pressed="${fEdad==='todas'}" data-e="todas">Todas las edades</button>` +
+    EDADES.map(e=>`<button class="chip edad" style="--c:${e.c}" aria-pressed="${fEdad===e.id}" data-e="${e.id}">${e.txt}</button>`).join("");
+  const set = new Set(PRODUCTOS.map(p=>p.categoria)); const cats = ["Todas",...(set.has("Verano")?["Verano"]:[]),...[...set].filter(c=>c!=="Verano")];
+  $("#fCat").innerHTML = cats.map(c=>`<button class="chip" aria-pressed="${fCat===c}" data-c="${esc(c)}">${esc(c)}</button>`).join("");
+}
+
+function render(){
+  const lista = PRODUCTOS.filter(p =>
+    (fEdad==="todas"||p.edad===fEdad) && (fCat==="Todas"||p.categoria===fCat) &&
+    (!q || (p.nombre+" "+p.descripcion).toLowerCase().includes(q)));
+  $("#grilla").innerHTML = lista.length ? lista.map(p=>`
+    <article class="prod">
+      <div class="foto" style="background:${colorEdad(p.edad)}">
+        ${foto(p)}<span class="tag-edad">${esc(txtEdad(p.edad))}</span>
+      </div>
+      <div class="info">
+        <h3>${esc(p.nombre)}</h3><p>${esc(p.descripcion)}</p>
+        <div class="fila"><span class="precio">${clp(p.precio)}</span>
+        <button class="agregar" data-id="${esc(p.id)}">Agregar</button></div>
+      </div>
+    </article>`).join("") : `<p class="vacio">No hay juguetes con ese filtro. Prueba con otra edad o categoría.</p>`;
+}
+
+function renderCarro(){
+  const ids = Object.keys(carrito).filter(id=>PRODUCTOS.some(p=>String(p.id)===id));
+  let total = 0, n = 0;
+  $("#items").innerHTML = ids.length ? ids.map(id=>{
+    const p = PRODUCTOS.find(x=>String(x.id)===id), c = carrito[id];
+    total += p.precio*c; n += c;
+    return `<div class="item">
+      <div class="mini" style="background:${colorEdad(p.edad)}">${foto(p)}</div>
+      <div><h4>${esc(p.nombre)}</h4>
+        <div class="cant"><button data-m="${esc(id)}" aria-label="Quitar uno">−</button><span>${c}</span><button data-p="${esc(id)}" aria-label="Agregar uno">+</button></div></div>
+      <b>${clp(p.precio*c)}</b></div>`;
+  }).join("") : `<p class="vacio">Tu carrito está vacío. Agrega juguetes para hacer tu pedido.</p>`;
+  $("#total").textContent = clp(total);
+  $("#nCarro").textContent = n;
+  $("#pedir").setAttribute("aria-disabled", n===0);
+}
+
+function abrir(on){
+  $("#carro").classList.toggle("on",on); $("#velo").classList.toggle("on",on);
+  $("#carro").setAttribute("aria-hidden",!on);
+  if(on) $("#cerrarCarro").focus();
+}
+
+document.addEventListener("click", e=>{
+  const t = e.target.closest("button"); if(!t) return;
+  if (t.dataset.e){ fEdad=t.dataset.e; filtros(); render(); }
+  else if (t.dataset.c){ fCat=t.dataset.c; filtros(); render(); }
+  else if (t.classList.contains("agregar")){
+    const id=t.dataset.id; carrito[id]=(carrito[id]||0)+1; guardar(); renderCarro();
+    t.textContent="Agregado"; t.classList.add("ok");
+    setTimeout(()=>{t.textContent="Agregar";t.classList.remove("ok")},1200);
+  }
+  else if (t.dataset.p){ carrito[t.dataset.p]++; guardar(); renderCarro(); }
+  else if (t.dataset.m){ if(--carrito[t.dataset.m]<=0) delete carrito[t.dataset.m]; guardar(); renderCarro(); }
+});
+$("#abrirCarro").onclick=()=>abrir(true);
+$("#cerrarCarro").onclick=()=>abrir(false);
+$("#velo").onclick=()=>abrir(false);
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") abrir(false); });
+$("#irVerano").onclick=()=>{fCat="Verano";fEdad="todas";filtros();render();};
+$("#buscar").oninput=e=>{ q=e.target.value.trim().toLowerCase(); render(); };
+
+$("#pedir").onclick=(ev)=>{
+  const a=ev.currentTarget;
+  if(a.getAttribute("aria-disabled")==="true"){ev.preventDefault();return;}
+  const nombre=$("#nombre").value.trim(), comuna=$("#comuna").value.trim(), dir=$("#direccion").value.trim();
+  if(!nombre||!comuna||!dir){ ev.preventDefault(); $("#error").textContent="Completa tu nombre, comuna y dirección para enviar el pedido."; return; }
+  $("#error").textContent="";
+  let total=0;
+  const lineas=Object.keys(carrito).map(id=>{
+    const p=PRODUCTOS.find(x=>String(x.id)===id); if(!p) return "";
+    total+=p.precio*carrito[id];
+    return `• ${carrito[id]} x ${p.nombre} (${clp(p.precio*carrito[id])})`;
+  }).filter(Boolean);
+  const msg=`¡Hola Mini Mundo! Quiero hacer este pedido:\n\n${lineas.join("\n")}\n\nTotal: ${clp(total)}\n\nNombre: ${nombre}\nComuna: ${comuna}\nDirección: ${dir}\nPago: ${$("#pago").value}`;
+  a.href=`https://wa.me/${CONFIG.WHATSAPP}?text=${encodeURIComponent(msg)}`;
+};
+
+// Lee productos desde Google Sheets (CSV publicado), si está configurado
+function parseCSV(txt){
+  const filas=[]; let f=[""], i=0, enQ=false;
+  for(const ch of txt){
+    if(enQ){ if(ch==='"'){enQ=false} else f[i]+=ch; }
+    else if(ch==='"') enQ=true;
+    else if(ch===','){ f[++i]=""; }
+    else if(ch==='\n'){ filas.push(f); f=[""]; i=0; }
+    else if(ch!=='\r') f[i]+=ch;
+  }
+  if(f.join("")) filas.push(f);
+  const h=filas.shift().map(x=>x.trim().toLowerCase());
+  return filas.map(r=>Object.fromEntries(h.map((k,j)=>[k,(r[j]||"").trim()])));
+}
+async function cargarSheet(){
+  if(!CONFIG.SHEET_CSV) return;
+  try{
+    const r=await fetch(CONFIG.SHEET_CSV); const datos=parseCSV(await r.text());
+    const lista=datos.filter(d=>d.nombre && (d.activo||"SI").toUpperCase()!=="NO")
+      .map(d=>({...d, precio:Number(String(d.precio).replace(/[^\d]/g,""))||0}));
+    if(lista.length){ PRODUCTOS=lista; filtros(); render(); renderCarro(); }
+  }catch(e){ console.warn("No se pudo leer el Sheet, se muestran productos de ejemplo.",e); }
+}
+
+filtros(); render(); renderCarro(); cargarSheet();
+</script>
+</body>
+</html>
